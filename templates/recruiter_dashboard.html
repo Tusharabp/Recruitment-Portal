@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-6">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </a>
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-8">
+        <h2 class="mb-4">
+            <i class="fas fa-briefcase text-primary"></i> 
+            Recruiter Dashboard
+        </h2>
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#skillsModal">
+            <i class="fas fa-cogs"></i> Manage Required Skills
+        </button>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white shadow">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>{{ students|length }}</h4>
+                <p>Total Candidates</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white shadow">
+            <div class="card-body text-center">
+                <i class="fas fa-star fa-2x mb-2"></i>
+                <h4>{{ students|selectattr('ats_score', '>=', 80)|list|length }}</h4>
+                <p>High ATS Score (80+)</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white shadow">
+            <div class="card-body text-center">
+                <i class="fas fa-clock fa-2x mb-2"></i>
+                <h4>{{ students|selectattr('ats_score', '>=', 60)|selectattr('ats_score', '<', 80)|list|length }}</h4>
+                <p>Medium ATS Score</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white shadow">
+            <div class="card-body text-center">
+                <i class="fas fa-chart-line fa-2x mb-2"></i>
+                <h4>{{ "%.1f"|format(students|map(attribute='ats_score')|sum / students|length if students else 0) }}%</h4>
+                <p>Average ATS Score</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Recommended Candidates -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h5><i class="fas fa-robot"></i> AI Recommended Candidates (ATS Score 70+)</h5>
+            </div>
+            <div class="card-body">
+                {% set recommended = students|selectattr('ats_score', '>=', 70)|list %}
+                {% if recommended %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>ATS Score</th>
+                                    <th>Skills</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for student in recommended|sort(attribute='ats_score', reverse=true) %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ student.name }}</strong>
+                                        <br><small class="text-muted">{{ student.phone }}</small>
+                                    </td>
+                                    <td>{{ student.user.email }}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <span class="badge bg-success me-2">{{ "%.1f"|format(student.ats_score) }}%</span>
+                                            <div class="progress flex-grow-1" style="height: 8px;">
+                                                <div class="progress-bar bg-success" 
+                                                     style="width: {{ student.ats_score }}%"></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if student.skills %}
+                                            {% set skills_list = student.skills|from_json %}
+                                            {% for skill in skills_list[:3] %}
+                                                <span class="badge bg-secondary me-1">{{ skill }}</span>
+                                            {% endfor %}
+                                            {% if skills_list|length > 3 %}
+                                                <span class="badge bg-light text-dark">+{{ skills_list|length - 3 }} more</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="text-muted">No skills extracted</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button class="btn btn-sm btn-success" onclick="shortlistCandidate({{ student.id }})">
+                                                <i class="fas fa-check"></i> Shortlist
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-primary" onclick="viewProfile({{ student.id }})">
+                                                <i class="fas fa-eye"></i> View
+                                            </button>
+                                            {% if student.resume_path %}
+                                            <a href="{{ url_for('download_resume', student_id=student.id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" title="Download Resume">
+                                                <i class="fas fa-file-pdf"></i>
+                                            </a>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No candidates with ATS score 70+ found.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- All Candidates -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-list"></i> All Candidates</h5>
+            </div>
+            <div class="card-body">
+                {% if students %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>ATS Score</th>
+                                    <th>Registered</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for student in students|sort(attribute='ats_score', reverse=true) %}
+                                <tr>
+                                    <td>{{ student.name }}</td>
+                                    <td>{{ student.user.email }}</td>
+                                    <td>{{ student.phone }}</td>
+                                    <td>
+                                        {% if student.ats_score >= 80 %}
+                                            <span class="badge bg-success">{{ "%.1f"|format(student.ats_score) }}%</span>
+                                        {% elif student.ats_score >= 60 %}
+                                            <span class="badge bg-warning">{{ "%.1f"|format(student.ats_score) }}%</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">{{ "%.1f"|format(student.ats_score) }}%</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ student.user.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button class="btn btn-sm btn-success" onclick="shortlistCandidate({{ student.id }})">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-danger" onclick="rejectCandidate({{ student.id }})">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-primary" onclick="viewProfile({{ student.id }})">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            {% if student.resume_path %}
+                                            <a href="{{ url_for('download_resume', student_id=student.id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" title="Download Resume">
+                                                <i class="fas fa-file-pdf"></i>
+                                            </a>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No candidates registered yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ATS Score Distribution Chart -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-chart-pie"></i> ATS Score Distribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="atsChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-warning text-white">
+                <h5><i class="fas fa-chart-bar"></i> Registration Trend</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="registrationChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ATS Score Distribution Chart
+const atsCtx = document.getElementById('atsChart').getContext('2d');
+const atsChart = new Chart(atsCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['High (80+)', 'Medium (60-79)', 'Low (<60)'],
+        datasets: [{
+            data: [
+                {{ students|selectattr('ats_score', '>=', 80)|list|length }},
+                {{ students|selectattr('ats_score', '>=', 60)|selectattr('ats_score', '<', 80)|list|length }},
+                {{ students|selectattr('ats_score', '<', 60)|list|length }}
+            ],
+            backgroundColor: ['#28a745', '#ffc107', '#dc3545']
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+// Registration Trend Chart (simplified)
+const regCtx = document.getElementById('registrationChart').getContext('2d');
+const registrationChart = new Chart(regCtx, {
+    type: 'bar',
+    data: {
+        labels: ['This Week'],
+        datasets: [{
+            label: 'New Registrations',
+            data: [{{ students|length }}],
+            backgroundColor: '#007bff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// Action functions
+function shortlistCandidate(studentId) {
+    fetch('/shortlist_candidate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({student_id: studentId})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Candidate shortlisted successfully!');
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    });
+}
+
+function rejectCandidate(studentId) {
+    if (confirm('Are you sure you want to reject this candidate?')) {
+        fetch('/reject_candidate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({student_id: studentId})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Candidate rejected.');
+                location.reload();
+            } else {
+                alert('Error: ' + data.message);
+            }
+        });
+    }
+}
+
+function viewProfile(studentId) {
+    window.open('/view_student/' + studentId, '_blank');
+}
+</script>
+
+<!-- Skills Management Modal -->
+<div class="modal fade" id="skillsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Manage Required Skills</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('update_required_skills') }}" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="required_skills" class="form-label">Required Skills (comma-separated)</label>
+                        <input type="text" class="form-control" id="required_skills" name="required_skills" 
+                               value="Python, JavaScript, React, SQL, Communication" 
+                               placeholder="e.g., Python, JavaScript, React, SQL">
+                        <div class="form-text">These skills will be used to match candidates</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Skills</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

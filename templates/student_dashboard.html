@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-6">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </a>
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">
+            <i class="fas fa-user-graduate text-success"></i> 
+            Candidate Dashboard
+            {% if student %}
+                - Welcome, {{ student.name }}!
+            {% endif %}
+        </h2>
+    </div>
+</div>
+
+{% if student %}
+<div class="row">
+    <!-- ATS Score Card -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow">
+            <div class="card-body text-center">
+                <i class="fas fa-chart-line fa-3x text-info mb-3"></i>
+                <h4>ATS Score</h4>
+                <h2 class="text-primary">{{ "%.1f"|format(student.ats_score) }}%</h2>
+                <div class="progress mt-2">
+                    <div class="progress-bar" role="progressbar" 
+                         style="width: {{ student.ats_score }}%" 
+                         aria-valuenow="{{ student.ats_score }}" 
+                         aria-valuemin="0" aria-valuemax="100">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skills Card -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow">
+            <div class="card-body">
+                <h5><i class="fas fa-cogs text-warning"></i> Extracted Skills</h5>
+                {% if student.skills %}
+                    {% set skills_list = student.skills|from_json %}
+                    {% for skill in skills_list %}
+                        <span class="badge bg-secondary me-1 mb-1">{{ skill }}</span>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No skills extracted yet</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Info Card -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow">
+            <div class="card-body">
+                <h5><i class="fas fa-user text-success"></i> Profile Info</h5>
+                <p><strong>Email:</strong> {{ student.user.email }}</p>
+                <p><strong>Phone:</strong> {{ student.phone }}</p>
+                <p><strong>Resume:</strong> 
+                    {% if student.resume_path %}
+                        <i class="fas fa-check-circle text-success"></i> Uploaded
+                    {% else %}
+                        <i class="fas fa-times-circle text-danger"></i> Not uploaded
+                    {% endif %}
+                </p>
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#resumeModal">
+                    <i class="fas fa-upload"></i> Re-upload Resume
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Recommendations -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-robot"></i> AI Recommendations</h5>
+            </div>
+            <div class="card-body">
+                {% if student.ats_score < 70 %}
+                    <div class="alert alert-warning">
+                        <strong>Improvement Needed:</strong> Your ATS score is below 70%. Consider:
+                        <ul class="mb-0 mt-2">
+                            <li>Adding more relevant keywords</li>
+                            <li>Including quantified achievements</li>
+                            <li>Improving resume formatting</li>
+                        </ul>
+                    </div>
+                {% elif student.ats_score < 85 %}
+                    <div class="alert alert-info">
+                        <strong>Good Progress:</strong> Your ATS score is decent. To improve:
+                        <ul class="mb-0 mt-2">
+                            <li>Add more technical skills</li>
+                            <li>Include specific project details</li>
+                            <li>Optimize keyword density</li>
+                        </ul>
+                    </div>
+                {% else %}
+                    <div class="alert alert-success">
+                        <strong>Excellent!</strong> Your resume has a high ATS score. You're ready to apply for jobs!
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Application Status -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-clipboard-list"></i> Application Status</h5>
+            </div>
+            <div class="card-body">
+                {% if student.applications %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Applied Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for application in student.applications %}
+                                <tr>
+                                    <td>{{ application.applied_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        {% if application.status == 'pending' %}
+                                            <span class="badge bg-warning">Pending</span>
+                                        {% elif application.status == 'shortlisted' %}
+                                            <span class="badge bg-success">Shortlisted</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Rejected</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No applications yet. Your profile is ready for recruiters to discover!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="alert alert-warning">
+    <i class="fas fa-exclamation-triangle"></i> 
+    Please complete your profile first.
+</div>
+{% endif %}
+
+<!-- Resume Upload Modal -->
+<div class="modal fade" id="resumeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Re-upload Resume</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('reupload_resume') }}" method="post" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="resume" class="form-label">Select New Resume (PDF)</label>
+                        <input type="file" class="form-control" id="resume" name="resume" accept=".pdf" required>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> Your resume will be re-analyzed by AI for updated ATS scoring.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Upload & Analyze</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

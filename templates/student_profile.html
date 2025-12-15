@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-12">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </a>
+    </div>
+</div>
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white text-center">
+                <h4><i class="fas fa-user-graduate"></i> Complete Your Candidate Profile</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="name" class="form-label">Full Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="phone" class="form-label">Phone Number</label>
+                            <input type="tel" class="form-control" id="phone" name="phone" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="address" class="form-label">Address</label>
+                        <textarea class="form-control" id="address" name="address" rows="3" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="resume" class="form-label">Upload Resume (PDF)</label>
+                        <input type="file" class="form-control" id="resume" name="resume" accept=".pdf" required>
+                        <div class="form-text">
+                            <i class="fas fa-info-circle"></i> Upload your resume for AI-powered ATS analysis
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <i class="fas fa-robot"></i> 
+                        <strong>AI Analysis:</strong> Once you upload your resume, our AI will:
+                        <ul class="mb-0 mt-2">
+                            <li>Calculate your ATS score</li>
+                            <li>Extract your key skills</li>
+                            <li>Provide improvement suggestions</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg">
+                            <i class="fas fa-upload"></i> Complete Profile & Analyze Resume
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
